@@ -1,65 +1,97 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+import React, { useState, useMemo } from 'react';
+import { Recipe, MealType } from '../types';
+import Header from '../components/Header';
+import SearchBar from '../components/SearchBar';
+import RecipeList from '../components/RecipeList';
+import AddRecipeModal from '../components/AddRecipeModal';
+import { initialRecipes } from '../data/recipes';
+import { useRouter } from 'next/navigation';
+
+export default function HomePage() {
+    const [recipes, setRecipes] = useState<Recipe[]>(initialRecipes);
+    const [searchTerm, setSearchTerm] = useState<string>('');
+    const [isAddModalOpen, setAddModalOpen] = useState<boolean>(false);
+    const [randomRecipeFilter, setRandomRecipeFilter] = useState<MealType | 'all'>('all');
+    const router = useRouter();
+
+    const filteredRecipes = useMemo(() => {
+        if (!searchTerm) return recipes;
+        return recipes.filter(recipe =>
+            recipe.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            recipe.ingredients.some(ing => ing.toLowerCase().includes(searchTerm.toLowerCase()))
+        );
+    }, [searchTerm, recipes]);
+
+    const handleAddRecipe = (newRecipe: Omit<Recipe, 'id' | 'imageUrl'>) => {
+        const recipeWithId: Recipe = {
+            ...newRecipe,
+            id: new Date().getTime().toString(),
+            imageUrl: `https://picsum.photos/seed/${new Date().getTime()}/600/400`
+        };
+        // Note: In a real app, this should update a persistent data store.
+        // For this demo, we are only updating the component state.
+        setRecipes(prevRecipes => [recipeWithId, ...prevRecipes]);
+        initialRecipes.unshift(recipeWithId); // Also update the shared array for demo purposes
+        setAddModalOpen(false);
+    };
+
+    const handleGetRandomRecipe = () => {
+        const candidates = randomRecipeFilter === 'all' 
+            ? recipes 
+            : recipes.filter(r => r.mealType === randomRecipeFilter);
+        
+        if (candidates.length > 0) {
+            const randomIndex = Math.floor(Math.random() * candidates.length);
+            const randomRecipe = candidates[randomIndex];
+            router.push(`/recipe/${randomRecipe.id}`);
+        } else {
+            alert(`Nebyly nalezeny žádné recepty pro kategorii: ${randomRecipeFilter}. Zvolte prosím jinou kategorii nebo přidejte další recepty.`);
+        }
+    };
+
+    return (
+        <>
+            <Header 
+                onAddRecipe={() => setAddModalOpen(true)} 
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
-}
+            
+            <main className="container mx-auto px-4 py-8">
+                <div className="max-w-4xl mx-auto">
+                    <h2 className="text-3xl md:text-4xl font-bold text-center text-gray-700 mb-4">Najděte Své Další Oblíbené Jídlo</h2>
+                    <p className="text-center text-gray-500 mb-8">Prohledávejte sbírku lahodných receptů.</p>
+                    
+                    <SearchBar onSearch={setSearchTerm} />
+                    
+                    <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4 my-8 p-6 bg-orange-50 rounded-lg border border-orange-200">
+                        <label htmlFor="random-filter" className="text-gray-700 font-medium whitespace-nowrap">Najít náhodný recept:</label>
+                        <select 
+                            id="random-filter"
+                            value={randomRecipeFilter}
+                            onChange={(e) => setRandomRecipeFilter(e.target.value as MealType | 'all')}
+                            className="bg-white border border-gray-300 rounded-md py-2 px-4 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 transition"
+                        >
+                            <option value="all">Z jakékoliv kategorie</option>
+                            {Object.values(MealType).map(type => (
+                                <option key={type} value={type}>{type}</option>
+                            ))}
+                        </select>
+                         <button
+                            onClick={handleGetRandomRecipe}
+                            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-orange-600 hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500 transition"
+                        >
+                            Zkusit štěstí
+                        </button>
+                    </div>
+
+                    <RecipeList recipes={filteredRecipes} />
+                </div>
+            </main>
+
+            {isAddModalOpen && (
+                <AddRecipeModal onClose={() => setAddModalOpen(false)} onAddRecipe={handleAddRecipe} />
+            )}
+        </>
+    );
+};
